@@ -1,0 +1,125 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/* Зарегистрированные пользователи сайта */
+model User {
+  id                  String   @id @default(cuid())
+  username            String   @unique
+  passwordHash        String
+  name                String
+  email               String?
+  emailNotifications  Boolean  @default(false)
+  telegramId          String?
+  telegramNotifications Boolean @default(false)
+  tgBindCode          String?  // временный код для привязки Telegram
+  tgBindCodeExpires   DateTime?
+  role                String   @default("USER") // USER | ADMIN
+  createdAt           DateTime @default(now())
+}
+
+/* Новости сайта */
+model News {
+  id        String   @id @default(cuid())
+  tag       String   @default("Новость")
+  title     String
+  body      String
+  date      String
+  icon      String   @default("Bell")
+  images    String   @default("[]") // JSON-массив base64 (для фото из Telegram)
+  source    String   @default("manual") // manual | telegram
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  comments  NewsComment[]
+}
+
+/* Комментарии к новостям */
+model NewsComment {
+  id        String   @id @default(cuid())
+  newsId    String
+  userId    String?
+  author    String
+  body      String
+  images    String   @default("[]")
+  createdAt DateTime @default(now())
+
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+}
+
+/* Темы форума */
+model ForumTopic {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  userId    String
+  author    String
+  category  String
+  images    String   @default("[]")
+  pinned    Boolean  @default(false)
+  views     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  posts     ForumPost[]
+  likes     ForumLike[]
+}
+
+/* Сообщения в темах форума (с поддержкой веток через parentPostId) */
+model ForumPost {
+  id            String   @id @default(cuid())
+  topicId       String
+  userId        String
+  author        String
+  body          String
+  images        String   @default("[]")
+  parentPostId  String?  // если ответ на конкретный пост — ветка
+  createdAt     DateTime @default(now())
+
+  topic         ForumTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  likes         ForumLike[]
+}
+
+/* Лайки пользователей на темы и посты */
+model ForumLike {
+  id        String   @id @default(cuid())
+  userId    String
+  topicId   String?
+  postId    String?
+  createdAt DateTime @default(now())
+
+  topic     ForumTopic? @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  post      ForumPost?  @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+/* Очередь оповещений (e-mail и Telegram) */
+model NotificationQueue {
+  id        String   @id @default(cuid())
+  userId    String   // кому
+  channel   String   // email | telegram
+  subject   String
+  body      String
+  link      String?  // URL на сайте
+  sent      Boolean  @default(false)
+  sentAt    DateTime?
+  error     String?
+  createdAt DateTime @default(now())
+}
+
+/* Старая модель — оставлена для совместимости */
+model AdminUser {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
